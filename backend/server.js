@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -7,27 +6,31 @@ const mongoose = require("mongoose");
 
 const app = express();
 
-// Middleware
+// 1. Middleware
 app.use(cors());
 app.use(express.json());
 
-// 1. MongoDB Schema
+// 2. MongoDB Schema
 const submissionSchema = new mongoose.Schema({
     name: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
     email: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
     subject: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
     message: {
         type: String,
-        required: true
+        required: true,
+        trim: true
     },
     date: {
         type: Date,
@@ -35,74 +38,87 @@ const submissionSchema = new mongoose.Schema({
     }
 });
 
-// 2. MongoDB Model
+// 3. MongoDB Model
 const Submission = mongoose.model(
     "Submission",
     submissionSchema
 );
 
-// 3. Receive form data and save in MongoDB
+// 4. Health Check Route
+app.get("/", (req, res) => {
+    res.status(200).json({
+        message: "Contact Form Backend is running!"
+    });
+});
+
+// 5. Receive Form Data and Save in MongoDB
 app.post("/submit", async (req, res) => {
     try {
         const { name, email, subject, message } = req.body;
 
-        if (!name || !email || !subject || !message) {
+        // Validate required fields
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof subject !== "string" ||
+            typeof message !== "string" ||
+            !name.trim() ||
+            !email.trim() ||
+            !subject.trim() ||
+            !message.trim()
+        ) {
             return res.status(400).json({
-                message: "Please fill all fields!"
+                message: "Please fill all fields correctly!"
             });
         }
 
+        // Create new submission
         const newSubmission = new Submission({
-            name,
-            email,
-            subject,
-            message
+            name: name.trim(),
+            email: email.trim(),
+            subject: subject.trim(),
+            message: message.trim()
         });
 
+        // Save in MongoDB Atlas
         await newSubmission.save();
 
         console.log("New submission saved in MongoDB Atlas!");
 
-        res.status(201).json({
+        return res.status(201).json({
             message: "Data saved successfully!"
         });
 
     } catch (error) {
-        console.log(error);
+        console.error("Submission Error:", error);
 
-        res.status(500).json({
-            message: "Server error!"
+        return res.status(500).json({
+            message: "Server error! Unable to save data."
         });
     }
 });
 
-// 4. Get all submissions from MongoDB
-app.get("/submissions", async (req, res) => {
+// 6. Connect MongoDB Atlas and Start Server
+const PORT = process.env.PORT || 3000;
+
+async function startServer() {
     try {
-        const submissions = await Submission.find().sort({
-            date: -1
-        });
+        if (!process.env.MONGODB_URI) {
+            throw new Error("MONGODB_URI is missing!");
+        }
 
-        res.json(submissions);
+        await mongoose.connect(process.env.MONGODB_URI);
 
-    } catch (error) {
-        console.log(error);
-
-        res.status(500).json({
-            message: "Unable to fetch submissions"
-        });
-    }
-});
-
-// 5. Connect MongoDB Atlas and start server
-mongoose.connect(process.env.MONGODB_URI)
-    .then(() => {
         console.log("MongoDB Atlas Connected Successfully!");
 
-        app.listen(3000, () => {
-            console.log("Server running on port 3000");
+        app.listen(PORT, "0.0.0.0", () => {
+            console.log(`Server running on port ${PORT}`);
         });
-    })
-    .catch((error) => {
-        console.log("MongoDB Connection Error:", error);
-    });
+
+    } catch (error) {
+        console.error("Server Startup Error:", error.message);
+        process.exit(1);
+    }
+}
+
+startServer();
