@@ -1,10 +1,13 @@
 
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 
 const app = express();
 
+// Middleware
 app.use(cors());
 app.use(express.json());
 
@@ -40,7 +43,6 @@ const Submission = mongoose.model(
 
 // 3. Receive form data and save in MongoDB
 app.post("/submit", async (req, res) => {
-
     try {
         const { name, email, subject, message } = req.body;
 
@@ -59,7 +61,7 @@ app.post("/submit", async (req, res) => {
 
         await newSubmission.save();
 
-        console.log("New submission saved in MongoDB!");
+        console.log("New submission saved in MongoDB Atlas!");
 
         res.status(201).json({
             message: "Data saved successfully!"
@@ -76,7 +78,6 @@ app.post("/submit", async (req, res) => {
 
 // 4. Get all submissions from MongoDB
 app.get("/submissions", async (req, res) => {
-
     try {
         const submissions = await Submission.find().sort({
             date: -1
@@ -93,10 +94,10 @@ app.get("/submissions", async (req, res) => {
     }
 });
 
-// 5. Connect MongoDB and start server
-mongoose.connect("mongodb://127.0.0.1:27017/contactFormDB")
+// 5. Connect MongoDB Atlas and start server
+mongoose.connect(process.env.MONGODB_URI)
     .then(() => {
-        console.log("MongoDB Connected Successfully!");
+        console.log("MongoDB Atlas Connected Successfully!");
 
         app.listen(3000, () => {
             console.log("Server running on port 3000");
